@@ -1,0 +1,159 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Bug Bounty Programme Configuration
+# ─────────────────────────────────────────────────────────────────────────────
+# Only list / enable programmes you have ENROLLED IN and accepted the terms for.
+# The scope manager pulls live scope from the platform APIs using your credentials
+# from .env (H1_USERNAME + H1_API_TOKEN / BC_API_TOKEN).
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── HackerOne ─────────────────────────────────────────────────────────────────
+
+hackerone:
+
+  # ── Auto-discovery ──────────────────────────────────────────────────────────
+  # When enabled, the scope manager calls /v1/hackers/me/programs to pull every
+  # program you participate in, then applies the filters below before scanning.
+  # Requires H1_USERNAME + H1_API_TOKEN to be set in .env.
+  auto_discover:
+    enabled: true               # Pulls all enrolled programmes via API
+
+    # ── Program filters ──────────────────────────────────────────────────────
+    bounty_only: true           # Skip VDP (disclosure-only) programmes — no bounty
+    open_submissions: true      # Skip programmes that are currently closed
+
+    # ── Sort order ───────────────────────────────────────────────────────────
+    # Controls which programmes float to the top when max_programs is set.
+    #
+    #   max_bounty       — Highest published maximum bounty first
+    #                      Best for maximising potential payout per scan
+    #   response_time    — Fastest median response/triage time first
+    #                      Best for getting quick feedback on reports
+    #   recent           — Most recently updated / relaunched first
+    #                      Best for catching newly in-scope assets
+    #   reports_resolved — Programmes where you have the most validated reports
+    #                      Best for doubling-down on familiar targets
+    #   none             — No sorting; use API return order
+    #
+    sort_by: "max_bounty"
+
+    # How many programmes to scan (0 = no limit — scan all that pass filters).
+    # Recommended: 5–20 depending on how many targets you want per run.
+    max_programs: 10
+
+    # Only include programmes where response efficiency is at or above this %.
+    # 0 = include all.  50 = medium speed.  80 = fast/responsive teams only.
+    # Response efficiency is H1's measure of how quickly a programme triages reports.
+    min_response_efficiency: 0
+
+    # Minimum bounty (USD) for the programme's highest-severity award.
+    # 0 = include programmes with any bounty (even $50).
+    # 500 = only programmes paying $500+ for critical.
+    # 1000 = only programmes paying $1000+ for critical.
+    min_max_bounty: 0
+
+  # ── Manual programme list ───────────────────────────────────────────────────
+  # These programmes are ALWAYS loaded regardless of auto_discover settings.
+  # Use this to guarantee specific programmes are included even if they don't
+  # rank in the top N under auto-discovery filters.
+  #
+  # Credentials: per-programme api_username/api_token override the .env values.
+  # Leave blank to use H1_USERNAME / H1_API_TOKEN from .env.
+  #
+  # scope: fallback list used if API credentials are missing or the API call fails.
+  programs:
+
+    # ── Coupang Taiwan (coupang_tw) ───────────────────────────────────────────
+    # Enrolled: May 2026 | Bounty: $50–$6,000 | Response efficiency: 98%
+    # Programme rule: include X-HackerOne-Researcher header on all requests.
+    - handle: "coupang_tw"
+      api_username: ""      # leave blank → uses H1_USERNAME from .env
+      api_token: ""         # leave blank → uses H1_API_TOKEN from .env
+      # Headers that MUST be sent on every request to this programme's assets.
+      custom_headers:
+        X-HackerOne-Researcher: "ad-fer"
+      scope:
+        # Web domains — all Critical severity, bounty eligible
+        - "www.tw.coupang.com"
+        - "tw.coupang.com"
+        - "tw.coupangls.com"
+        - "tw.coupangcorp.com"
+        - "syndication.tw.coupang.com"
+        - "store-display.tw.coupang.com"
+        - "shop.tw.coupang.com"
+        - "rs-open-api.tw.coupang.com"
+        - "review.tw.coupang.com"
+        - "reco.tw.coupang.com"
+        - "promo.tw.coupang.com"
+        - "payment.tw.coupang.com"
+        - "pay.tw.coupang.com"
+        - "partners.tw.coupang.com"
+        - "pages.tw.coupang.com"
+        - "notification-front-web.tw.coupang.com"
+        - "myself.tw.coupang.com"
+        - "my.tw.coupang.com"
+        - "member.tw.coupang.com"
+        - "mc.tw.coupang.com"
+        - "mauth.tw.coupang.com"
+        - "marketplace.tw.coupangcorp.com"
+        - "m.tw.coupang.com"
+        - "loyalty.tw.coupang.com"
+        - "logs-partners.tw.coupang.com"
+        - "ljc.tw.coupang.com"
+        - "ljc-test.tw.coupang.com"
+        - "link.tw.coupang.com"
+        - "influencers.tw.coupang.com"
+        - "id.tw.coupang.com"
+        - "helpseller.tw.coupangcorp.com"
+        - "helpcenter-tw.coupangcorp.com"
+        - "go-cms.tw.coupang.com"
+        - "fintech-aml-kyc-tw.coupang.com"
+        - "fileupload.tw.coupang.com"
+        - "fileupload-video.tw.coupang.com"
+        - "feed-web.tw.coupang.com"
+        - "developers.tw.coupangcorp.com"
+        - "dco.tw.coupang.com"
+        - "cmapi.tw.coupang.com"
+        - "checkout.tw.coupang.com"
+        - "cash.tw.coupang.com"
+        - "cart.tw.coupang.com"
+        - "cart-front-api.tw.coupang.com"
+        - "ads-partners.tw.coupang.com"
+        # Note: iOS/Android apps excluded — scanner is web-only
+
+    # ── 1win (1win_com) ───────────────────────────────────────────────────────
+    # Enrolled: May 2026 | Bounty: $50–$3,000 | Response efficiency: 100%
+    # Top payouts: RCE $3k, SQLi/ATO/Admin-bypass $1.5k, SSRF $1.3k, XSS $150
+    # OUT OF SCOPE: SSL/TLS, DNS config, open ports, SPF/DKIM/DMARC, self-XSS,
+    #               clickjacking, social engineering, framing, MitM
+    # Rate limit: max 5 req/s per host (pipeline limiter: ≤8 req/10s — compliant)
+    - handle: "1win_com"
+      api_username: ""
+      api_token: ""
+      scope:
+        - "1win.com"
+        - "1w.run"
+        - "1w.cash"
+
+    # Add more pinned programmes here (always scanned regardless of auto-discovery):
+    # - handle: "another-programme"
+    #   custom_headers:
+    #     X-HackerOne-Researcher: "ad-fer"
+    #   scope:
+    #     - "*.example.com"
+
+
+# ── Bugcrowd ──────────────────────────────────────────────────────────────────
+
+bugcrowd:
+  programs: []
+  # Add Bugcrowd programmes here when you have your BC_API_TOKEN in .env.
+  # - slug: "my-bugcrowd-programme"
+  #   api_token: ""   # leave blank → uses BC_API_TOKEN from .env
+  #   scope:          # fallback if API call fails
+  #     - "*.example.io"
+
+
+# ── Submission notes ──────────────────────────────────────────────────────────
+# The Reporter generates a formatted submission draft for each programme.
+# Set H1_USERNAME + H1_API_TOKEN in .env to enable auto-submission to HackerOne.
+# Bugcrowd auto-submission: use the draft files in reports/YYYY-MM-DD/bugbounty_drafts/

@@ -1,0 +1,11 @@
+# ── Owned Infrastructure ─────────────────────────────────────────────────────
+# Add every domain/IP that belongs to you.
+# These are scanned with full permission — no external authorisation required.
+# Add your own domains here, e.g.:
+#   - "example.com"
+#   - domain: "admin.example.com"
+#     contact_email: "ops@example.com"
+
+default_contact_email: "liposocket@proton.me"
+
+domains: []

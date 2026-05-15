@@ -1,0 +1,31 @@
+# Core HTTP
+requests>=2.31.0
+urllib3>=2.1.0
+
+# Database ORM
+sqlalchemy>=2.0.0
+
+# Scheduling
+apscheduler>=3.10.4
+
+# Config parsing
+pyyaml>=6.0.1
+
+# Environment variables
+python-dotenv>=1.0.0
+
+# CLI output
+rich>=13.7.0
+
+# Retry logic
+tenacity>=8.2.3
+
+# Report templating
+jinja2>=3.1.4
+
+# WHOIS lookups (contact finder)
+python-whois>=0.9.4
+
+# Optional — only needed for nuclei/httpx subprocess output parsing
+# (nuclei and httpx binaries themselves must be installed separately)
+# No extra Python deps needed for those

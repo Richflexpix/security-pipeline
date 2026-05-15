@@ -1,0 +1,17 @@
+# ── Red Team / Pentest Engagements ───────────────────────────────────────────
+# Each entry represents one client engagement with a written authorisation letter.
+# NEVER add a domain here without a signed Rules of Engagement (RoE) document.
+
+engagements: []
+  # Add real engagements here when you have a signed Rules of Engagement (RoE).
+  # Example:
+  # - id: "ENG-2026-001"
+  #   client: "Client Name"
+  #   client_contact_email: "security@client.com"
+  #   start_date: "2026-05-01"
+  #   end_date:   "2026-05-31"
+  #   in_scope:
+  #     - "client.com"
+  #     - "*.client.com"
+  #   out_of_scope: []
+  #   notes: "RoE at /engagements/ENG-2026-001/roe.pdf"

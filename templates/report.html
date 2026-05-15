@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Security Report — {{ run_date }}</title>
+<style>
+:root {
+  --critical: #c0392b; --high: #e67e22; --medium: #d4ac0d;
+  --low: #27ae60;      --info: #2980b9;
+  --bg: #f7f8fc; --card: #ffffff; --border: #e8eaf0;
+  --text: #1a1d2e; --muted: #6b7280; --accent: #4f46e5;
+}
+* { box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+       margin: 0; background: var(--bg); color: var(--text); line-height: 1.6; }
+a { color: var(--accent); }
+
+/* ── header ─────────────────────────────────────────────── */
+header {
+  background: linear-gradient(135deg, #1a1d2e 0%, #2d3561 100%);
+  color: #fff; padding: 40px 48px;
+}
+header h1 { margin: 0 0 6px; font-size: 1.7rem; font-weight: 700; letter-spacing: -.02em; }
+header .meta { opacity: .65; font-size: .88rem; }
+
+/* ── layout ─────────────────────────────────────────────── */
+.container { max-width: 1080px; margin: 0 auto; padding: 36px 24px 60px; }
+
+/* ── executive summary ───────────────────────────────────── */
+.exec-summary {
+  background: var(--card); border: 1px solid var(--border);
+  border-left: 5px solid var(--accent);
+  border-radius: 10px; padding: 28px 32px; margin-bottom: 32px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.05);
+}
+.exec-summary h2 { margin: 0 0 14px; font-size: 1.1rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.exec-summary p  { margin: 0; font-size: 1rem; line-height: 1.75; }
+
+/* ── severity counter strip ──────────────────────────────── */
+.sev-strip { display: flex; gap: 12px; margin-bottom: 32px; flex-wrap: wrap; }
+.sev-card {
+  flex: 1 1 130px; background: var(--card); border-radius: 10px;
+  padding: 18px 20px; text-align: center;
+  border: 1px solid var(--border); box-shadow: 0 1px 4px rgba(0,0,0,.06);
+}
+.sev-card .num { font-size: 2.4rem; font-weight: 800; line-height: 1; }
+.sev-card .lbl { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-top: 6px; }
+.sev-card.CRITICAL .num { color: var(--critical); }
+.sev-card.HIGH     .num { color: var(--high); }
+.sev-card.MEDIUM   .num { color: var(--medium); }
+.sev-card.LOW      .num { color: var(--low); }
+.sev-card.INFO     .num { color: var(--info); }
+.sev-card.total    .num { color: var(--accent); }
+
+/* ── target section ──────────────────────────────────────── */
+.target-section { margin-bottom: 48px; }
+.target-header {
+  display: flex; align-items: center; gap: 12px;
+  border-bottom: 2px solid var(--border); padding-bottom: 12px; margin-bottom: 24px;
+}
+.target-header h2 { margin: 0; font-size: 1.25rem; }
+.source-tag {
+  background: #ede9fe; color: var(--accent);
+  font-size: .7rem; font-weight: 700; padding: 3px 10px;
+  border-radius: 20px; text-transform: uppercase; letter-spacing: .06em;
+}
+.source-tag.bugbounty  { background: #dcfce7; color: #15803d; }
+.source-tag.owned      { background: #dbeafe; color: #1d4ed8; }
+.source-tag.engagement { background: #fef3c7; color: #b45309; }
+
+/* ── finding card ────────────────────────────────────────── */
+.finding {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 10px; margin-bottom: 20px;
+  box-shadow: 0 2px 6px rgba(0,0,0,.05); overflow: hidden;
+}
+.finding-top {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 20px 24px 16px; border-bottom: 1px solid var(--border);
+}
+.sev-pill {
+  flex-shrink: 0; padding: 4px 12px; border-radius: 20px;
+  font-size: .72rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .06em; color: #fff; margin-top: 3px;
+}
+.sev-pill.CRITICAL { background: var(--critical); }
+.sev-pill.HIGH     { background: var(--high); }
+.sev-pill.MEDIUM   { background: var(--medium); color: #333; }
+.sev-pill.LOW      { background: var(--low); }
+.sev-pill.INFO     { background: var(--info); }
+
+.finding-title-group { flex: 1; }
+.finding-title { margin: 0 0 4px; font-size: 1.05rem; font-weight: 700; }
+.finding-risk  { font-size: .82rem; color: var(--muted); font-style: italic; }
+
+.finding-body  { padding: 0; }
+
+/* ── section blocks inside a finding card ────────────────── */
+.finding-section { padding: 18px 24px; border-bottom: 1px solid var(--border); }
+.finding-section:last-child { border-bottom: none; }
+.section-label {
+  font-size: .68rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .1em; color: var(--muted); margin-bottom: 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.section-label .icon { font-size: .9rem; }
+.section-text { font-size: .92rem; line-height: 1.7; margin: 0; }
+
+/* Colour-coding per section */
+.finding-section.what-found    { background: #fafbff; }
+.finding-section.impact        { background: #fffbf0; }
+.finding-section.attack-steps  { background: #fff8f8; }
+.finding-section.remediation   { background: #f0fff4; }
+.finding-section.h1-refs       { background: #f5f0ff; }
+
+.attack-steps ol { margin: 0; padding-left: 1.4em; }
+.attack-steps ol li { margin-bottom: 4px; font-size: .9rem; }
+
+.h1-ref-list { list-style: none; margin: 0; padding: 0; }
+.h1-ref-list li { font-size: .86rem; margin-bottom: 6px; display: flex; align-items: baseline; gap: 8px; }
+.h1-ref-list .bounty { font-weight: 700; color: #6d28d9; white-space: nowrap; }
+.h1-ref-list .company { color: var(--muted); font-size: .8rem; }
+
+/* ── finding meta footer ─────────────────────────────────── */
+.finding-meta {
+  padding: 10px 24px; background: #fafafa; border-top: 1px solid var(--border);
+  display: flex; gap: 20px; font-size: .78rem; color: var(--muted); flex-wrap: wrap;
+}
+.finding-meta span strong { color: var(--text); }
+
+/* ── evidence collapsible ────────────────────────────────── */
+details { padding: 12px 24px 14px; background: #f8f8f8; border-top: 1px solid var(--border); }
+summary { cursor: pointer; font-size: .82rem; color: var(--muted); }
+pre { margin: 8px 0 0; font-size: .75rem; background: #1e1e2e; color: #cdd6f4;
+      border-radius: 6px; padding: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+
+/* ── contact block ───────────────────────────────────────── */
+.contact-block { margin-top: 14px; font-size: .84rem; color: var(--muted); }
+
+/* ── no findings ─────────────────────────────────────────── */
+.no-findings { color: var(--muted); font-style: italic; font-size: .9rem; }
+
+/* ── footer ──────────────────────────────────────────────── */
+footer { text-align: center; color: var(--muted); font-size: .78rem; padding: 28px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Security Assessment Report</h1>
+  <div class="meta">
+    {{ run_date }} &nbsp;·&nbsp; {{ total_targets }} target(s) assessed
+    &nbsp;·&nbsp; {{ total_verified }} verified finding(s)
+    &nbsp;·&nbsp; {{ total_false_positive }} false positive(s) filtered
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Executive Summary -->
+  <div class="exec-summary">
+    <h2>Executive Summary</h2>
+    <p>{{ executive_summary }}</p>
+  </div>
+
+  <!-- Severity Strip -->
+  <div class="sev-strip">
+    <div class="sev-card CRITICAL"><div class="num">{{ counts.CRITICAL }}</div><div class="lbl">Critical</div></div>
+    <div class="sev-card HIGH">    <div class="num">{{ counts.HIGH }}</div>    <div class="lbl">High</div></div>
+    <div class="sev-card MEDIUM">  <div class="num">{{ counts.MEDIUM }}</div>  <div class="lbl">Medium</div></div>
+    <div class="sev-card LOW">     <div class="num">{{ counts.LOW }}</div>     <div class="lbl">Low</div></div>
+    <div class="sev-card INFO">    <div class="num">{{ counts.INFO }}</div>    <div class="lbl">Info</div></div>
+    <div class="sev-card total">   <div class="num">{{ total_verified }}</div> <div class="lbl">Verified</div></div>
+  </div>
+
+  <!-- Per-target sections -->
+  {% for section in target_sections %}
+  <div class="target-section">
+    <div class="target-header">
+      <h2>{{ section.domain }}</h2>
+      <span class="source-tag {{ section.source }}">{{ section.source }}</span>
+      {% if section.program_name %}
+      <span style="font-size:.85rem;color:var(--muted);">{{ section.program_name }}</span>
+      {% endif %}
+    </div>
+
+    {% if not section.enriched_findings %}
+      <p class="no-findings">No verified findings for this target — clean scan.</p>
+    {% endif %}
+
+    {% for ef in section.enriched_findings %}
+    {% set f = ef.finding %}
+    {% set n = ef.narrative %}
+    <div class="finding">
+
+      <!-- Title bar -->
+      <div class="finding-top">
+        <span class="sev-pill {{ f.severity }}">{{ f.severity }}</span>
+        <div class="finding-title-group">
+          <div class="finding-title">{{ f.title }}</div>
+          <div class="finding-risk">Risk: {{ n.severity_plain }}</div>
+        </div>
+      </div>
+
+      <div class="finding-body">
+
+        <!-- What was found -->
+        <div class="finding-section what-found">
+          <div class="section-label"><span class="icon">🔍</span> What was found</div>
+          <p class="section-text">{{ n.attack_narrative }}</p>
+          <p class="section-text" style="margin-top:8px;">
+            <strong>URL:</strong> <a href="{{ f.url }}" rel="noopener">{{ f.url }}</a>
+          </p>
+        </div>
+
+        <!-- Business impact -->
+        {% if n.business_impact %}
+        <div class="finding-section impact">
+          <div class="section-label"><span class="icon">💼</span> Business impact</div>
+          <p class="section-text">{{ n.business_impact }}</p>
+        </div>
+        {% endif %}
+
+        <!-- How an attacker would exploit this -->
+        {% if n.attack_steps %}
+        <div class="finding-section attack-steps">
+          <div class="section-label"><span class="icon">⚔️</span> How an attacker would exploit this</div>
+          <ol>
+            {% for step in n.attack_steps %}
+            <li>{{ step }}</li>
+            {% endfor %}
+          </ol>
+        </div>
+        {% endif %}
+
+        <!-- Remediation -->
+        <div class="finding-section remediation">
+          <div class="section-label"><span class="icon">🛠️</span> How to fix it</div>
+          <p class="section-text">{{ n.remediation_full }}</p>
+        </div>
+
+        <!-- H1 references -->
+        {% if n.h1_refs %}
+        <div class="finding-section h1-refs">
+          <div class="section-label"><span class="icon">📋</span> Similar findings on HackerOne</div>
+          <ul class="h1-ref-list">
+            {% for ref in n.h1_refs %}
+            <li>
+              <span class="bounty">{{ ref.bounty }}</span>
+              <a href="{{ ref.url }}" rel="noopener nofollow">{{ ref.title }}</a>
+              <span class="company">— {{ ref.company }}, {{ ref.upvotes }} upvotes</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+      </div><!-- /finding-body -->
+
+      <!-- Meta footer -->
+      <div class="finding-meta">
+        <span><strong>#{{ f.id }}</strong></span>
+        <span>Type: <strong>{{ f.vuln_type }}</strong></span>
+        {% if f.cvss_score %}<span>CVSS: <strong>{{ "%.1f"|format(f.cvss_score) }}</strong></span>{% endif %}
+        <span>Confidence: <strong>{{ f.confidence }}%</strong></span>
+        <span>Found: <strong>{{ f.discovered_at.strftime("%Y-%m-%d %H:%M") if f.discovered_at else "—" }}</strong></span>
+        <span>Verified: <strong>{{ f.verified_at.strftime("%Y-%m-%d %H:%M") if f.verified_at else "—" }}</strong></span>
+      </div>
+
+      <!-- Technical evidence (collapsed) -->
+      {% if f.evidence %}
+      <details>
+        <summary>Technical evidence (click to expand)</summary>
+        <pre>{{ f.evidence }}</pre>
+      </details>
+      {% endif %}
+
+    </div><!-- /finding -->
+    {% endfor %}
+
+    {% if section.contact %}
+    <div class="contact-block">
+      <strong>Report to:</strong> {{ section.contact }}
+    </div>
+    {% endif %}
+
+  </div><!-- /target-section -->
+  {% endfor %}
+
+</div><!-- /container -->
+
+<footer>
+  Generated by security-pipeline &nbsp;·&nbsp; Authorized assessments only
+  &nbsp;·&nbsp; Informed by analysis of Top-100 HackerOne paid reports
+  &nbsp;·&nbsp; {{ run_date }}
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,66 @@
+# ── Credentials — NEVER commit these ─────────────────────────────────────────
+.env
+.env.*
+.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
+
+# ── Runtime databases and caches ──────────────────────────────────────────────
+db/findings.db
+db/recon_cache.json
+db/baselines.json
+db/zda_checkpoint.json
+db/kev_cache.json
+db/verifier_fp_cache.json
+db/cve_cache.json
+db/intelligence.json
+
+# ── Generated reports and logs ────────────────────────────────────────────────
+reports/
+logs/
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# ── Virtual environment ────────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+
+# ── OS artefacts ──────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Editor / IDE ──────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ── Scan data — contains real target domains and findings ─────────────────────
+domains.txt
+findings_*.txt
+findings_*.json
+*.findings.txt
+
+# ── Embedded tool repos (add as submodules if needed) ─────────────────────────
+tools/evilwaf/
+
+# ── Temp and test files ────────────────────────────────────────────────────────
+*.tmp
+*.bak
+*.orig
