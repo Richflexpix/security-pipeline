@@ -2767,72 +2767,69 @@ class BugFinderAgent:
                 pass
 
         # ── SPA detection (done once; all path checks use the baseline) ────────
-        _is_spa, spa_baseline = _detect_spa(http_session, base_url)
+        _is_spa, spa_baseline = _detect_spa(http_session, base_url) if resp else (False, 0)
 
-        # ── Core checks ───────────────────────────────────────────────────────
+        # ── HTTP checks (all skipped if host is unreachable) ─────────────────
         if resp:
             raw_findings += check_security_headers(base_url, resp)
             raw_findings += check_info_disclosure(base_url, resp)
             raw_findings += check_cookies(base_url, resp)
             raw_findings += check_cors(http_session, base_url)
+            raw_findings += check_open_redirect(http_session, base_url)
+            raw_findings += check_sensitive_paths(http_session, base_url, spa_baseline=spa_baseline)
+            raw_findings += check_directory_listing(http_session, base_url, spa_baseline=spa_baseline)
+
+            # ── H1-informed checks (pass 1 — top-100 paid) ───────────────────
+            raw_findings += check_graphql(http_session, base_url)
+            raw_findings += check_secrets_in_response(http_session, base_url)
+            raw_findings += check_kubernetes_api(http_session, base_url)
+            raw_findings += check_exposed_dashboards(http_session, base_url, spa_baseline=spa_baseline)
+            raw_findings += check_swagger_openapi(http_session, base_url, spa_baseline=spa_baseline)
+            raw_findings += check_svn_exposure(http_session, base_url, spa_baseline=spa_baseline)
+            raw_findings += check_sql_error_canary(http_session, base_url, resp)
+            raw_findings += check_xss_reflection(http_session, base_url, resp)
+            raw_findings += check_ssrf_surface(http_session, base_url, resp)
+            raw_findings += check_source_maps(http_session, base_url, resp)
+            raw_findings += check_package_files(http_session, base_url, spa_baseline=spa_baseline)
+
+            # ── H1-informed checks (pass 2 — top-100 upvoted) ────────────────
+            raw_findings += check_ssti_canary(http_session, base_url, resp)
+            raw_findings += check_crlf_injection(http_session, base_url, resp)
+            raw_findings += check_cache_poisoning_surface(http_session, base_url)
+            raw_findings += check_http_smuggling_surface(http_session, base_url, resp)
+            raw_findings += check_oauth_surface(http_session, base_url, resp)
+            raw_findings += check_blind_xss_surface(http_session, base_url, resp)
+            raw_findings += check_ci_exposure(http_session, base_url, spa_baseline=spa_baseline)
+            raw_findings += check_password_reset_http(http_session, base_url, resp)
+
+            # ── Common subdomain enumeration ──────────────────────────────────
+            raw_findings += check_common_subdomains(http_session, domain)
+
+            # ── Pattern guide checks (pass 3 — 8 new attack classes) ─────────
+            raw_findings += check_waf_bypass_surface(http_session, base_url, resp)
+            raw_findings += check_file_upload_surface(http_session, base_url, resp)
+            raw_findings += check_race_condition_surface(http_session, base_url, resp)
+            raw_findings += check_saml_endpoint(http_session, base_url, resp)
+            raw_findings += check_llm_prompt_injection(http_session, base_url, resp)
+            raw_findings += check_idor_surface(http_session, base_url, resp)
+            raw_findings += check_business_logic_surface(http_session, base_url, resp)
+
+            # ── Tech-stack-aware targeted checks ─────────────────────────────
+            if tech_profile:
+                features = tech_profile.features
+                cms_list = tech_profile.cms
+                if "wordpress" in cms_list:
+                    raw_findings += check_wordpress_paths(http_session, base_url, spa_baseline=spa_baseline)
+
+            # ── Recon-powered: historical param injection ─────────────────────
+            if param_urls and not origin_ips:
+                raw_findings += check_historical_param_urls(http_session, param_urls, domain)
         else:
-            log.warning("No HTTP response from %s — skipping HTTP checks", domain)
+            log.warning("No HTTP response from %s — skipping all HTTP checks", domain)
 
-        raw_findings += check_open_redirect(http_session, base_url)
-        raw_findings += check_sensitive_paths(http_session, base_url, spa_baseline=spa_baseline)
-        raw_findings += check_directory_listing(http_session, base_url, spa_baseline=spa_baseline)
+        # ── Non-HTTP checks (run regardless of reachability) ──────────────────
         raw_findings += check_ssl(domain)
-
-        # ── H1-informed checks (pass 1 — top-100 paid) ───────────────────────
-        raw_findings += check_graphql(http_session, base_url)
-        raw_findings += check_secrets_in_response(http_session, base_url)
-        raw_findings += check_kubernetes_api(http_session, base_url)
-        raw_findings += check_exposed_dashboards(http_session, base_url, spa_baseline=spa_baseline)
-        raw_findings += check_swagger_openapi(http_session, base_url, spa_baseline=spa_baseline)
-        raw_findings += check_svn_exposure(http_session, base_url, spa_baseline=spa_baseline)
-        raw_findings += check_sql_error_canary(http_session, base_url, resp)
-        raw_findings += check_xss_reflection(http_session, base_url, resp)
-        raw_findings += check_ssrf_surface(http_session, base_url, resp)
-        raw_findings += check_source_maps(http_session, base_url, resp)
-        raw_findings += check_package_files(http_session, base_url, spa_baseline=spa_baseline)
-
-        # ── H1-informed checks (pass 2 — top-100 upvoted) ────────────────────
-        raw_findings += check_ssti_canary(http_session, base_url, resp)
-        raw_findings += check_crlf_injection(http_session, base_url, resp)
-        raw_findings += check_cache_poisoning_surface(http_session, base_url)
-        raw_findings += check_http_smuggling_surface(http_session, base_url, resp)
-        raw_findings += check_oauth_surface(http_session, base_url, resp)
-        raw_findings += check_blind_xss_surface(http_session, base_url, resp)
-        raw_findings += check_ci_exposure(http_session, base_url, spa_baseline=spa_baseline)
-        raw_findings += check_password_reset_http(http_session, base_url, resp)
-
-        # ── Subdomain takeover ────────────────────────────────────────────────
         raw_findings += check_subdomain_takeover(domain)
-
-        # ── Common subdomain enumeration ──────────────────────────────────────
-        raw_findings += check_common_subdomains(http_session, domain)
-
-        # ── Pattern guide checks (pass 3 — 8 new attack classes) ─────────────
-        raw_findings += check_waf_bypass_surface(http_session, base_url, resp)
-        raw_findings += check_file_upload_surface(http_session, base_url, resp)
-        raw_findings += check_race_condition_surface(http_session, base_url, resp)
-        raw_findings += check_saml_endpoint(http_session, base_url, resp)
-        raw_findings += check_llm_prompt_injection(http_session, base_url, resp)
-        raw_findings += check_idor_surface(http_session, base_url, resp)
-        raw_findings += check_business_logic_surface(http_session, base_url, resp)
-
-        # ── Tech-stack-aware targeted checks ─────────────────────────────────
-        if tech_profile:
-            features = tech_profile.features
-            cms_list = tech_profile.cms
-            if "wordpress" in cms_list:
-                raw_findings += check_wordpress_paths(http_session, base_url, spa_baseline=spa_baseline)
-
-        # ── Recon-powered: historical param injection ─────────────────────────
-        # Tests XSS / SQLi / open-redirect on URLs discovered by gau, waybackurls,
-        # and katana.  Skipped if already run against the origin IP above.
-        if param_urls and not origin_ips:
-            raw_findings += check_historical_param_urls(http_session, param_urls, domain)
 
         # ── Apply learning engine confidence adjustments ───────────────────────
         raw_findings = [apply_learning(f) for f in raw_findings]
