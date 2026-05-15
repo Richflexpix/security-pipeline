@@ -66,12 +66,22 @@ def run_agent(name: str, fn) -> tuple[bool, dict, float]:
         return False, {"error": str(exc)}, elapsed
 
 
-def run_pipeline(source_filter: str = None, domains_file: str = None) -> dict:
+def run_pipeline(
+    source_filter: str = None,
+    domains_file: str = None,
+    skip_recon: bool = False,
+    start_from: str = None,
+) -> dict:
     """
     Full pipeline run.  source_filter restricts ReconAgent + BugFinder to one
     source (owned | bugbounty | engagement | custom).  When domains_file is
     given without an explicit source_filter, source_filter is auto-set to
     "custom" so only those domains are scanned.
+
+    skip_recon=True  — skip ReconAgent entirely (uses existing cache).
+    start_from=<domain> — BugFinder resumes from this domain; all targets
+                          before it in the list are skipped regardless of
+                          last_scanned status.
     """
     started_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
@@ -86,6 +96,10 @@ def run_pipeline(source_filter: str = None, domains_file: str = None) -> dict:
         log.info("  Source filter: %s", source_filter)
     if domains_file:
         log.info("  Domains file:  %s", domains_file)
+    if skip_recon:
+        log.info("  --skip-recon:  ReconAgent will be bypassed")
+    if start_from:
+        log.info("  --start-from:  %s", start_from)
     log.info("═══════════════════════════════════════════")
 
     # Ensure DB schema is up to date
@@ -111,19 +125,22 @@ def run_pipeline(source_filter: str = None, domains_file: str = None) -> dict:
     # Runs subfinder (passive subdomain discovery), httpx (live probe),
     # gau + waybackurls (URL corpus), katana (crawl), wafw00f (WAF detection).
     # Results are written to db/recon_cache.json for BugFinder to consume.
-    ok, result, elapsed = run_agent("ReconAgent", ReconAgent(source_filter=source_filter).run)
-    pipeline_results["agents"]["recon_agent"] = {
-        "ok": ok, "result": result, "elapsed_s": round(elapsed, 2)
-    }
-    if not ok:
-        log.warning("ReconAgent failed — continuing without recon data")
+    # Pass --skip-recon to bypass this step when the cache is already populated.
+    if skip_recon:
+        log.info("━━━ Skipping: ReconAgent (--skip-recon) ━━━")
+        pipeline_results["agents"]["recon_agent"] = {"ok": True, "result": {"skipped": True}, "elapsed_s": 0}
+    else:
+        ok, result, elapsed = run_agent("ReconAgent", ReconAgent(source_filter=source_filter).run)
+        pipeline_results["agents"]["recon_agent"] = {
+            "ok": ok, "result": result, "elapsed_s": round(elapsed, 2)
+        }
+        if not ok:
+            log.warning("ReconAgent failed — continuing without recon data")
 
     # ── 3. Bug Finder ─────────────────────────────────────────────────────────
     finder = BugFinderAgent()
-    if source_filter:
-        # Monkey-patch run() to only process the requested source
+    if source_filter or start_from:
         from core.database import Target, get_session, get_engine
-        original_run = finder.run
 
         def filtered_run():
             engine  = get_engine()
@@ -131,8 +148,25 @@ def run_pipeline(source_filter: str = None, domains_file: str = None) -> dict:
             try:
                 from core.database import init_db as _idb
                 _idb()
-                targets = session.query(Target).filter_by(active=True, source=source_filter).all()
-                log.info("Source filter: scanning %d %s targets", len(targets), source_filter)
+                q = session.query(Target).filter_by(active=True)
+                if source_filter:
+                    q = q.filter_by(source=source_filter)
+                targets = q.all()
+
+                # --start-from: skip every target before the named domain
+                if start_from:
+                    start_lower = start_from.lstrip("*.").lower()
+                    skip_idx = next(
+                        (i for i, t in enumerate(targets) if t.domain.lstrip("*.").lower() == start_lower),
+                        None,
+                    )
+                    if skip_idx is not None:
+                        log.info("--start-from: resuming at %s (skipping %d targets)", start_from, skip_idx)
+                        targets = targets[skip_idx:]
+                    else:
+                        log.warning("--start-from: domain %s not found in target list — scanning all", start_from)
+
+                log.info("BugFinder: scanning %d targets", len(targets))
                 total = 0
                 for t in targets:
                     findings = finder.scan_target(t, session)
@@ -255,6 +289,27 @@ if __name__ == "__main__":
             "Example: python pipeline.py --domains domains.txt"
         ),
     )
+    parser.add_argument(
+        "--skip-recon",
+        action="store_true",
+        default=False,
+        help=(
+            "Skip the ReconAgent step and use the existing cache. "
+            "Useful when restarting after a BugFinder interruption and the "
+            "recon cache is still populated. "
+            "Example: python pipeline.py --domains domains.txt --skip-recon"
+        ),
+    )
+    parser.add_argument(
+        "--start-from",
+        metavar="DOMAIN",
+        default=None,
+        help=(
+            "Resume BugFinder from a specific domain, skipping all targets "
+            "that appear before it in the list. "
+            "Example: python pipeline.py --domains domains.txt --skip-recon --start-from brianjoycecpa.com"
+        ),
+    )
     args = parser.parse_args()
 
     # Resolve domains file path relative to CWD
@@ -267,7 +322,12 @@ if __name__ == "__main__":
 
     _results: dict = {"started_at": "", "agents": {}, "success": False}
     try:
-        _results = run_pipeline(source_filter=args.source, domains_file=domains_file)
+        _results = run_pipeline(
+            source_filter=args.source,
+            domains_file=domains_file,
+            skip_recon=args.skip_recon,
+            start_from=args.start_from,
+        )
         sys.exit(0 if _results["success"] else 1)
     except _Interrupted:
         _summarise_and_exit(_results, interrupted=True)
